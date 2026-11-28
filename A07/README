@@ -1,0 +1,74 @@
+# Usage: 
+>1. git clone https://github.com/MatusJurkovic/ci2.git  
+>2. wsl  
+>3. cd ci2/A07  
+>4. python3 -m venv .venv  
+>5. source .venv/bin/activate  
+>6. pip install -r requirements.txt
+>7. Copy the following into your command line:
+```
+python3 - << 'EOF'
+import subprocess, math
+
+# 1. Generate 3D XYZ coordinates for one ethanol molecule
+xyz = subprocess.check_output(["obabel", "etoh.smi", "-oxyz", "--gen3d"]).decode().splitlines()[2:]
+atoms = []
+for line in xyz:
+    parts = line.split()
+    if len(parts) >= 4:
+        atoms.append((parts[0], float(parts[1]), float(parts[2]), float(parts[3])))
+
+# Colors and radii for C, O, H
+style = {
+    "C": ("rgb <0.25, 0.25, 0.25>", 0.45),
+    "O": ("rgb <0.85, 0.10, 0.10>", 0.42),
+    "H": ("rgb <0.90, 0.90, 0.90>", 0.28),
+}
+
+# 2. Write a clean, self-contained POV-Ray file
+with open("etoh6.pov", "w") as f:
+    f.write("""#version 3.7;
+global_settings { assumed_gamma 1.0 }
+background { color rgb <1, 1, 1> }
+
+camera {
+  location <0, 0, -22>
+  look_at <0, 0, 0>
+}
+
+light_source { <10, 15, -30> color rgb <1, 1, 1> }
+
+#declare Ethanol = union {
+""")
+    # Atoms
+    for el, x, y, z in atoms:
+        col, rad = style.get(el, ("rgb <0.5, 0.5, 0.5>", 0.35))
+        f.write(f"  sphere {{ <{x:.4f}, {y:.4f}, {z:.4f}>, {rad} pigment {{ {col} }} finish {{ phong 0.6 }} }}\n")
+    # Bonds (distance < 1.65 Angstroms)
+    for i in range(len(atoms)):
+        for j in range(i + 1, len(atoms)):
+            el1, x1, y1, z1 = atoms[i]
+            el2, x2, y2, z2 = atoms[j]
+            dist = math.dist((x1, y1, z1), (x2, y2, z2))
+            if dist < 1.65:
+                f.write(f"  cylinder {{ <{x1:.4f}, {y1:.4f}, {z1:.4f}>, <{x2:.4f}, {y2:.4f}, {z2:.4f}>, 0.14 pigment {{ rgb <0.6, 0.6, 0.6> }} finish {{ phong 0.4 }} }}\n")
+    f.write("}\n\n")
+
+    # Place 6 molecules at regular hexagon vertices
+    f.write("""#declare HexRadius = 5.5;
+#for (I, 0, 5)
+  #declare AngleRad = radians(I * 60);
+  object {
+    Ethanol
+    rotate <0, 0, I * 60>
+    translate <HexRadius * cos(AngleRad), HexRadius * sin(AngleRad), 0>
+  }
+#end
+""")
+print("Successfully wrote etoh6.pov")
+EOF
+```
+> 9. povray +Ietoh6.pov +Oetoh6.png +W1200 +H1200 +A0.3
+
+# Description:
+> After copying the code into your command line, the script first reads etoh.smi and creates XYZ data for etoh6.pov. Then it sets colours and radii of the atoms. Now the script creates the etoh6.pov file where it sets the camera angle, light source and an object Ethanol. The script now produces the Ethanol object and places 6 copies of Ethanol into 6 verticles of a hexagon. Additionaly, the copies are rotated. Finally, the script prints the message 'Successfully wrote etoh6.pov' after it manages to create the image. This image is saved into the A07 directory. 
